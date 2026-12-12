@@ -48,7 +48,7 @@ Tablero de planificación (Trello, RNF-10): `<URL del tablero de Trello — comp
 | Inicio de sesión | `LoginScreen` | Login real contra `auth-service` (`POST /api/auth/login`), token JWT en memoria y rol de la cuenta |
 | Perfil | `perfil_page` | Información de la cuenta, badge de rol, foto con **cámara o galería** (`FileProvider`, permiso `CAMERA`) y cierre de sesión |
 | Dashboard de administrador | `dashboard_page` | Aportes y postulaciones desde `aportes-service`: listar, marcar como contactado, eliminar y botón «Contactar WhatsApp». Solo rol `ADMINISTRADOR` |
-| API externa | `ExternalPostScreen` (menú lateral «API externa») | Publicaciones de JSONPlaceholder con estados de carga, vacío, error, reintento y actualización |
+| Aprende sobre inclusión (API externa) | `api_externa_page` → `ArticulosInclusionScreen` (menú lateral «Aprende sobre inclusión») | Artículos de Wikipedia en español sobre discapacidad visual, Braille, bastón blanco, perro guía, tiflotecnología, accesibilidad, RSE y voluntariado: resumen, imagen y enlace «Leer en Wikipedia», con estados de carga, vacío, error, reintento y actualización |
 | Modo especial | `ModoEspecialScreen` | Interruptor persistente con DataStore y animaciones de estado |
 | Host del backend configurable | `BuildConfig.BACKEND_HOST` | Emulador (`10.0.2.2`, por defecto) o IP del PC para un celular físico (RB-08) |
 
@@ -60,7 +60,9 @@ Tablero de planificación (Trello, RNF-10): `<URL del tablero de Trello — comp
 
 | API | URL base | Endpoint | Cliente en la app | Uso |
 |-----|----------|----------|-------------------|-----|
-| JSONPlaceholder | `https://jsonplaceholder.typicode.com/` | `GET /posts` | `ExternalApiService` + `ExternalApiClient` (Retrofit propio, **sin** el token JWT) | Pantalla `ExternalPostScreen` |
+| Wikipedia en español (MediaWiki Action API, sin clave) | `https://es.wikipedia.org/` | `GET /w/api.php?action=query&prop=extracts\|pageimages\|info&titles=...` (una sola petición para los 12 temas) | `WikipediaApiService` + `WikipediaApiClient` (Retrofit propio, **sin** el token JWT y con `User-Agent` propio, porque Wikimedia responde `403` al de OkHttp) | Pantalla `ArticulosInclusionScreen` |
+
+El contenido de Wikipedia se publica bajo licencia CC BY-SA 4.0; la pantalla muestra la atribución al final de la lista.
 
 ### 4.2 Microservicios propios (`corpaliv-backend`)
 
@@ -205,17 +207,17 @@ Alternativa por consola: `.\scripts\generar-apk-firmado.ps1` (detalle en la secc
 com.duocuc.corpalivapp/
 ├── data/
 │   ├── local/          # EstadoDataStore y RegistroDataStore (DataStore Preferences)
-│   ├── model/          # OportunidadModel, Persona, Empleado, ExternalPost, DTOs de auth y aportes, UsuarioUiState...
-│   ├── network/        # Retrofit: RetrofitClient (host configurable, RB-08), ApiService, AuthApiService, AportesApiService, ExternalApiClient
-│   └── repository/     # AuthRepository, OportunidadesRepository, AportesRepository, ExternalPostRepository
+│   ├── model/          # OportunidadModel, Persona, Empleado, ArticuloInclusion (Wikipedia), DTOs de auth y aportes, UsuarioUiState...
+│   ├── network/        # Retrofit: RetrofitClient (host configurable, RB-08), ApiService, AuthApiService, AportesApiService, WikipediaApiClient
+│   └── repository/     # AuthRepository, OportunidadesRepository, AportesRepository, ArticulosInclusionRepository
 ├── assets/institucion/ # Textos en Markdown: Corpaliv (Inicio), Escuela Jan Van Dijk y Alba Lab (Quiénes somos)
 ├── navigation/         # Screen.kt (rutas), NavigationEvent.kt, AppNavigation.kt (NavController + NavHost + ViewModels compartidos)
 ├── ui/
 │   ├── components/     # OportunidadCard, AppTopBar, AppDrawerContent, AppBottomBar, MarkdownText, ImagenInteligente...
 │   ├── screens/        # Home, Oportunidades, OportunidadForm (CRUD admin), Institucion, Registro, Resumen,
-│   │                   # Login, Dashboard (admin), Perfil, ModoEspecial, ExternalPost (API externa)
+│   │                   # Login, Dashboard (admin), Perfil, ModoEspecial, ArticulosInclusion (API externa)
 │   ├── theme/          # Paleta de colores, tipografía y tema (Material 3)
-│   └── viewmodel/      # Oportunidad, OportunidadForm, Dashboard, Usuario, Sesion, Estado, Perfil, Institucion, ExternalPost...
+│   └── viewmodel/      # Oportunidad, OportunidadForm, Dashboard, Usuario, Sesion, Estado, Perfil, Institucion, ArticulosInclusion...
 ├── util/               # WindowSizeUtils, ArchivosUtils (FileProvider), RutUtils, ContactoUtils
 └── MainActivity.kt     # Punto de entrada: llama a AppNavigation()
 ```
@@ -290,17 +292,19 @@ En macOS/Linux, usa `bash ./gradlew` en lugar de `.\gradlew.bat`.
 
 **Cobertura.** La cobertura se mide con JaCoCo sobre el código lógico de la app: ViewModels, repositorios, modelos, DataStore, clientes de red y utilidades. Se excluyen las pantallas y componentes de Jetpack Compose (`ui/screens`, `ui/theme`, barras, menú y tarjetas de `ui/components`, `AppNavigation`), `MainActivity` y las clases generadas (`R`, `BuildConfig`, `ComposableSingletons`), porque son interfaz declarativa que se valida en el emulador y no con pruebas unitarias en la JVM. Las exclusiones están en la lista `exclusionesCobertura` de `app/build.gradle.kts`. La tarea `:app:jacocoTestCoverageVerification` exige un mínimo de 80 % de instrucciones y líneas. Resultado (27-11-2026, 139 pruebas): **94 % de instrucciones, 90 % de ramas y 96,7 % de líneas**.
 
-`ExternalPostViewModelTest` cubre carga, éxito, respuesta vacía, errores, reintentos,
-actualización, peticiones simultáneas y cancelación. `SesionRemotaViewModelTest`
+`ArticulosInclusionViewModelTest` cubre carga, éxito, respuesta vacía, errores, reintentos,
+actualización, peticiones simultáneas y cancelación. `ArticulosInclusionRepositoryTest`
+cubre la petición única, el orden de los temas con redirecciones, el descarte de artículos
+inexistentes o sin resumen, los valores por defecto y la lectura de un JSON real de Wikipedia. `SesionRemotaViewModelTest`
 cubre el flujo remoto con respuestas simuladas, el token, la limpieza del formulario
-y el cierre de sesión. Se mantienen las pruebas anteriores, incluidas las tres del
-Repository externo.
+y el cierre de sesión. Se mantienen las pruebas anteriores, y `ClientesRetrofitTest`
+comprueba que el `User-Agent` propio se envía sin el token JWT.
 
-La API externa está separada en `data/model/ExternalPost`, `data/network/ExternalApiService`,
-`data/network/ExternalApiClient` y `data/repository/ExternalPostRepository`.
+La API externa está separada en `data/model/ArticuloInclusion`, `data/network/WikipediaApiService`,
+`data/network/WikipediaApiClient` y `data/repository/ArticulosInclusionRepository`.
 Su cliente no comparte el interceptor JWT del backend.
-La opción «API externa» del menú lateral está registrada en `AppNavigation`,
-por lo que su ruta abre `ExternalPostScreen` dentro del grafo de navegación.
+La opción «Aprende sobre inclusión» del menú lateral está registrada en `AppNavigation`,
+por lo que su ruta abre `ArticulosInclusionScreen` dentro del grafo de navegación.
 
 Los archivos de la API externa, su pantalla y ViewModel, el menú lateral, las
 pruebas nuevas y la configuración de compilación incluyen notas en español
