@@ -96,10 +96,10 @@ fun AppDrawerContent( // Define el contenido del menú lateral compartido por la
         )
     }
 
-    // NUEVA OPCIÓN: API EXTERNA
+    // API EXTERNA: Wikipedia en español
     NavigationDrawerItem( // Crea una opción que puede seleccionarse dentro del menú lateral.
         label = { // Define el contenido de texto de la opción.
-            Text("API externa") // Muestra la etiqueta que abre las publicaciones de JSONPlaceholder.
+            Text("Aprende sobre inclusión") // Abre los artículos de Wikipedia (API externa).
         },
         selected = selected == Screen.ApiExterna, // Resalta esta opción cuando la pantalla externa está abierta.
         onClick = { // Define la acción que se ejecuta al pulsar la opción.

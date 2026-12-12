@@ -37,7 +37,7 @@ sealed class Screen(val route: String) { // Declaración de la clase sellada bas
     /** GUÍA 12: interruptor con animaciones. */
     data object ModoEspecial : Screen("modo_especial_page") // Ruta para la pantalla de Modo Especial con animaciones ("modo_especial_page")
 
-    /** NUEVA: pantalla que consume una API externa (JSONPlaceholder). */
+    /** API externa: artículos de Wikipedia en español («Aprende sobre inclusión»). */
     data object ApiExterna : Screen("api_externa_page") // Ruta para la pantalla que consume una API externa ("api_externa_page")
 
     // Ejemplo de ruta con argumentos 'data class' encapsula el argumento.

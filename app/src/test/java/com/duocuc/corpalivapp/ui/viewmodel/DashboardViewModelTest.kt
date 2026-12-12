@@ -11,7 +11,6 @@ import kotlinx.coroutines.CompletableDeferred // Simula una descarga que todaví
 import kotlinx.coroutines.ExperimentalCoroutinesApi // Habilita las API de prueba de corrutinas.
 import kotlinx.coroutines.flow.first // Espera el primer estado que cumpla una condición.
 import kotlinx.coroutines.runBlocking // Limpia el DataStore antes de cada prueba.
-import kotlinx.coroutines.test.advanceUntilIdle // Deja terminar la corrutina de sincronización antes de repetirla.
 import kotlinx.coroutines.test.runCurrent // Ejecuta solo las tareas del instante actual.
 import kotlinx.coroutines.test.runTest // Ejecuta corrutinas en un entorno de prueba controlado.
 import org.junit.Assert.assertEquals // Compara el valor esperado con el obtenido.
@@ -90,8 +89,8 @@ class DashboardViewModelTest {
         )
         val viewModel = DashboardViewModel(app, repositorio)
         viewModel.sincronizar()
-        viewModel.estado.first { it.registros.size == 4 }
-        advanceUntilIdle() // La primera sincronización debe terminar del todo, o la segunda se ignoraría.
+        // DataStore escribe en su propio hilo: advanceUntilIdle() no basta para saber que la descarga terminó.
+        viewModel.estado.first { it.registros.size == 4 && !it.sincronizando } // La primera debe terminar del todo, o la segunda se ignoraría.
 
         viewModel.sincronizar() // Segundo intento sin conexión.
         val estado = viewModel.estado.first { it.error != null }
@@ -121,13 +120,30 @@ class DashboardViewModelTest {
         coEvery { repositorio.eliminar(1L) } returns Result.success(Unit) // El servidor elimina el registro 1.
         val viewModel = DashboardViewModel(app, repositorio)
         viewModel.sincronizar()
-        viewModel.estado.first { it.registros.size == 4 }
-        advanceUntilIdle() // Deja terminar la primera sincronización antes de eliminar.
+        viewModel.estado.first { it.registros.size == 4 && !it.sincronizando } // Deja terminar la primera sincronización antes de eliminar.
 
         viewModel.eliminar(1L) // El administrador confirma la eliminación.
         val estado = viewModel.estado.first { it.registros.size == 3 } // La lista se refresca sin el registro.
 
         assertEquals(listOf(2L, 3L, 4L), estado.registros.map { it.id })
+        coVerify(exactly = 2) { repositorio.listar() }
+    }
+
+    @Test
+    fun eliminarDuranteUnaDescarga_vuelveACargarAlTerminar() = runTest {
+        val primeraDescarga = CompletableDeferred<Result<List<RegistroGuardado>>>() // Descarga lenta que el test completa después.
+        coEvery { repositorio.listar() } coAnswers { primeraDescarga.await() } andThen Result.success(servidor.drop(1))
+        coEvery { repositorio.eliminar(1L) } returns Result.success(Unit)
+        val viewModel = DashboardViewModel(app, repositorio)
+
+        viewModel.sincronizar() // Descarga en curso.
+        runCurrent()
+        viewModel.eliminar(1L) // Se elimina antes de que termine la descarga.
+        runCurrent()
+        primeraDescarga.complete(Result.success(servidor)) // La descarga trae la lista anterior a la eliminación.
+        val estado = viewModel.estado.first { it.registros.size == 3 && !it.sincronizando }
+
+        assertEquals(listOf(2L, 3L, 4L), estado.registros.map { it.id }) // La lista final ya no tiene el registro eliminado.
         coVerify(exactly = 2) { repositorio.listar() }
     }
 

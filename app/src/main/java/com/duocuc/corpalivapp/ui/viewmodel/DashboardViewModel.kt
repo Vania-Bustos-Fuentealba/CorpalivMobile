@@ -25,6 +25,7 @@ enum class FiltroDashboard(val etiqueta: String) { // Enumeración para los crit
 /** Estado del Dashboard: lista ya filtrada y totales de cada tipo de aporte. */
 data class DashboardUiState( // Clase de datos que encapsula el estado visual de la pantalla Dashboard
     val cargando: Boolean = true, // Flag para indicar si la información aún se está cargando
+    val sincronizando: Boolean = false, // true mientras hay una descarga desde aportes-service en curso
     val filtro: FiltroDashboard = FiltroDashboard.TODOS, // Criterio de filtro actualmente seleccionado
     val registros: List<RegistroGuardado> = emptyList(), // Lista de registros filtrados a mostrar en la UI
     val totalPersonas: Int = 0, // Contador total de registros de personas
@@ -45,11 +46,13 @@ class DashboardViewModel @JvmOverloads constructor(application: Application, pri
     private val _filtro = MutableStateFlow(FiltroDashboard.TODOS) // Estado privado que contiene el filtro seleccionado
     private val _sincronizando = MutableStateFlow(false) // Parcial 4: true mientras se descargan los registros del servidor
     private val _error = MutableStateFlow<String?>(null) // Parcial 4: mensaje de error de la última sincronización (null si salió bien)
+    private var recargarAlTerminar = false // true si se eliminó o modificó un registro mientras había una descarga en curso
 
     // Combina la lista guardada con el filtro elegido; se actualiza sola al guardar un aporte
     val estado: StateFlow<DashboardUiState> = combine(almacen.obtenerTodos(), _filtro, _sincronizando, _error) { todos, filtro, sincronizando, error -> // Combina el flujo de DataStore y el flujo de filtro
         DashboardUiState(
             cargando = sincronizando && todos.isEmpty(), // Marca la carga como completada al emitir
+            sincronizando = sincronizando, // Permite saber cuándo terminó del todo la descarga
             filtro = filtro, // Asigna el filtro actual
             registros = when (filtro) { // Filtra la lista de registros en función del filtro activo
                 FiltroDashboard.TODOS -> todos // Muestra la lista completa sin filtrar
@@ -84,18 +87,29 @@ class DashboardViewModel @JvmOverloads constructor(application: Application, pri
         _error.value = null // Limpia el aviso de error anterior
 
         viewModelScope.launch { // Corrutina: la petición de red no bloquea la interfaz
-            repositorio.listar() // Consulta a aportes-service
-                .onSuccess { lista -> almacen.reemplazarTodos(lista) } // Reemplaza la copia local por la lista del servidor
-                .onFailure { error -> _error.value = error.message } // Informa el motivo de la falla
+            do { // Repite si durante la descarga se eliminó o modificó un registro (la lista descargada quedó vieja)
+                recargarAlTerminar = false
+                repositorio.listar() // Consulta a aportes-service
+                    .onSuccess { lista -> almacen.reemplazarTodos(lista) } // Reemplaza la copia local por la lista del servidor
+                    .onFailure { error -> _error.value = error.message } // Informa el motivo de la falla
+            } while (recargarAlTerminar)
             _sincronizando.value = false // Marca el fin de la descarga
         }
+    }
+
+    /**
+     * Refresca la lista después de eliminar o marcar un registro. Si ya hay una descarga en curso
+     * no la ignora: pide repetirla al terminar, porque esa descarga pudo traer la lista anterior al cambio.
+     */
+    private fun recargarTrasCambio() {
+        if (_sincronizando.value) recargarAlTerminar = true else sincronizar()
     }
 
     /** PARCIAL 4: elimina el registro en el servidor y vuelve a cargar la lista. */
     fun eliminar(id: Long) { // Se usa tras confirmar la eliminación en el diálogo
         viewModelScope.launch { // Corrutina para no bloquear la interfaz
             repositorio.eliminar(id) // Elimina en aportes-service
-                .onSuccess { sincronizar() } // Refresca la lista para que desaparezca el registro
+                .onSuccess { recargarTrasCambio() } // Refresca la lista para que desaparezca el registro
                 .onFailure { error -> _error.value = error.message } // Informa el motivo de la falla
         }
     }
@@ -104,7 +118,7 @@ class DashboardViewModel @JvmOverloads constructor(application: Application, pri
     fun marcarContactado(id: Long) { // Se usa al abrir WhatsApp para contactar a la persona o empresa
         viewModelScope.launch { // Corrutina para no bloquear la interfaz
             repositorio.marcarContactado(id) // Cambia el estado en aportes-service
-                .onSuccess { sincronizar() } // Refresca la lista para mostrar el nuevo estado
+                .onSuccess { recargarTrasCambio() } // Refresca la lista para mostrar el nuevo estado
                 .onFailure { error -> _error.value = error.message } // Informa el motivo de la falla
         }
     }
