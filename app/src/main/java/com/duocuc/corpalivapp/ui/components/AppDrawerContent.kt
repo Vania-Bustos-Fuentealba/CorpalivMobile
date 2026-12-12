@@ -4,8 +4,6 @@ package com.duocuc.corpalivapp.ui.components // Ubica este archivo dentro del pa
 import android.net.Uri // Importa Uri: representa la ubicación de la foto elegida por el usuario.
 import androidx.compose.foundation.layout.Arrangement // Importa Arrangement: define la separación y distribución de elementos en filas o columnas.
 import androidx.compose.foundation.layout.Row // Importa Row: coloca elementos de la interfaz en una fila horizontal.
-import androidx.compose.foundation.layout.Spacer // Importa Spacer: reserva un espacio vacío entre componentes.
-import androidx.compose.foundation.layout.height // Importa height: establece la altura de un componente.
 import androidx.compose.foundation.layout.padding // Importa padding: agrega espacio alrededor del contenido.
 import androidx.compose.material3.HorizontalDivider // Importa HorizontalDivider: dibuja una línea horizontal para separar secciones.
 import androidx.compose.material3.Icon // Importa Icon: dibuja un icono dentro de la interfaz.
@@ -25,6 +23,7 @@ import com.duocuc.corpalivapp.navigation.Screen // Importa Screen: identifica lo
  *
  * Se utiliza dentro de ModalDrawerSheet.
  * La navegación se comunica mediante onItemClick.
+ * Solo muestra la sección Herramientas: los destinos principales viven en la barra inferior.
  *
  * GUÍA 13: la cabecera muestra la foto de perfil.
  */
@@ -59,22 +58,8 @@ fun AppDrawerContent( // Define el contenido del menú lateral compartido por la
 
     HorizontalDivider() // Separa la cabecera de las opciones de navegación.
 
-    Spacer(modifier = Modifier.height(12.dp)) // Separa verticalmente las secciones por 12 dp.
-
-    // Opciones principales de navegación
-    destinosNavegacion.forEach { destino -> // Recorre los destinos principales definidos para el menú.
-        ItemMenu( // Dibuja una opción usando el componente reutilizable del menú.
-            destino = destino, // Entrega el icono, la etiqueta y la pantalla de esta opción.
-            seleccionado = destino.screen == selected, // Resalta la opción si corresponde a la pantalla actualmente abierta.
-            onItemClick = onItemClick // Propaga el callback de navegación recibido por el menú.
-        )
-    }
-
-    Spacer(modifier = Modifier.height(8.dp)) // Añade 8 dp de separación vertical.
-
-    HorizontalDivider( // Agrega una línea divisoria antes de la sección de herramientas.
-        modifier = Modifier.padding(horizontal = 28.dp) // Deja márgenes laterales en el divisor.
-    )
+    // Inicio, Oportunidades e Institución ya están en la barra inferior (siempre visible), por eso el menú
+    // lateral solo muestra las herramientas y ninguna opción aparece dos veces.
 
     // Sección Herramientas
     Text( // Muestra un bloque de texto con los parámetros indicados.
@@ -87,33 +72,18 @@ fun AppDrawerContent( // Define el contenido del menú lateral compartido por la
         )
     )
 
-    // Opciones funcionales existentes
-    destinosFuncionales.forEach { destino -> // Recorre las opciones funcionales, como perfil y otras herramientas.
+    // Opciones funcionales: Mi perfil, Modo especial y Aprende sobre inclusión (API externa)
+    destinosFuncionales.forEach { destino -> // Recorre las herramientas definidas en DestinosNavegacion.kt.
         ItemMenu( // Dibuja una opción usando el componente reutilizable del menú.
             destino = destino, // Entrega el icono, la etiqueta y la pantalla de esta opción.
             seleccionado = destino.screen == selected, // Resalta la opción si corresponde a la pantalla actualmente abierta.
             onItemClick = onItemClick // Propaga el callback de navegación recibido por el menú.
         )
     }
-
-    // API EXTERNA: Wikipedia en español
-    NavigationDrawerItem( // Crea una opción que puede seleccionarse dentro del menú lateral.
-        label = { // Define el contenido de texto de la opción.
-            Text("Aprende sobre inclusión") // Abre los artículos de Wikipedia (API externa).
-        },
-        selected = selected == Screen.ApiExterna, // Resalta esta opción cuando la pantalla externa está abierta.
-        onClick = { // Define la acción que se ejecuta al pulsar la opción.
-            onItemClick(Screen.ApiExterna) // Solicita navegar a la pantalla de la API externa.
-        },
-        modifier = Modifier.padding( // Configura el espacio alrededor del componente.
-            NavigationDrawerItemDefaults.ItemPadding // Aplica los márgenes estándar de Material para una opción de menú.
-        )
-    )
 }
 
 /**
- * Componente reutilizable para los elementos
- * existentes del menú lateral.
+ * Componente reutilizable para cada opción del menú lateral.
  */
 @Composable // Indica que esta función describe parte de la interfaz Compose.
 private fun ItemMenu( // Extrae el diseño común para no repetirlo en cada destino del menú.
