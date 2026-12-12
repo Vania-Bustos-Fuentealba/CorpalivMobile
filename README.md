@@ -226,6 +226,13 @@ Flujo de navegación (MVVM): `Pantalla → MainViewModel (emite NavigationEvent)
 
 La `NavigationBar` inferior se declara una sola vez en `AppNavigation` y se muestra en **todas** las pantallas.
 
+Para no repetir opciones, cada destino aparece en un solo lugar (`ui/components/DestinosNavegacion.kt`):
+
+| Dónde | Lista | Opciones |
+|-------|-------|----------|
+| Barra inferior (`AppBottomBar`) | `destinosNavegacion` | Inicio, Oportunidades, Institución |
+| Menú lateral (`AppDrawerContent`), sección «Herramientas» | `destinosFuncionales` | Mi perfil, Modo especial, Aprende sobre inclusión |
+
 ---
 
 ### 📝 Guía 11 - Formularios, validaciones y paso de información
